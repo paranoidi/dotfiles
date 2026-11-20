@@ -31,7 +31,7 @@ function wt --description "🌳 Git work-tree task manager"
     # Shorthand: wt <name> [base-branch] → start
     if begin
             test -n "$cmd"
-            and not contains -- $cmd create c list ls l status s report r done d kill k open reattach o help
+            and not contains -- $cmd create c list ls l status s report r done d kill k open reattach o help -h --help
         end
         __wt_create $root_dir $worktree_dir $cmd $argv
         return
@@ -71,7 +71,7 @@ function wt --description "🌳 Git work-tree task manager"
             else
                 __wt_open_interactive $root_dir $worktree_dir
             end
-        case '' help
+        case '' help -h --help
             echo "wt - git worktree task manager"
             echo ""
             echo "Usage: wt <name> [base-branch] | wt <command> [args]"
@@ -116,7 +116,8 @@ function __wt_create -a root_dir worktree_dir
         test -z "$base_branch"; and set base_branch main
     end
 
-    if test -z "$name"
+    # ponytail: names starting with '-' are flags (e.g. `wt create -h`), never worktrees
+    if test -z "$name"; or string match -q -- '-*' $name
         echo "usage: wt create <name> [base-branch]" >&2
         return 1
     end
