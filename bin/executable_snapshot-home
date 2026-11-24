@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# snapshot-home — Set up, tear down, and take Btrfs snapshots of /home
+# snapshot-home — Set up, tear down, take, pin, delete and prune Btrfs snapshots of /home
 set -euo pipefail
 
 SELF="$(basename "$0")"
@@ -67,6 +67,42 @@ do_snapshot() {
   exec sudo "$HELPER" "manual-"
 }
 
+# ── Delete ─────────────────────────────────────────────────────────────────
+do_rm() {
+  local names=("$@") n rc=0
+  if (( $# == 0 )); then
+    need fzf
+    mapfile -t names < <(ls "$SNAPDIR" | fzf -m --prompt="Select snapshots to delete> ")
+  fi
+  (( ${#names[@]} )) || { info "No snapshots selected."; return 0; }
+  for n in "${names[@]}"; do
+    if [[ -z $n || $n == .* || $n == */* ]] || ! sudo btrfs subvolume show "$SNAPDIR/$n" &>/dev/null; then
+      err "Skip $n — not a snapshot"; rc=1; continue
+    fi
+    if sudo btrfs subvolume delete "$SNAPDIR/$n"; then ok "Deleted $n"; else rc=1; fi
+  done
+  return "$rc"
+}
+
+# ── Pin ────────────────────────────────────────────────────────────────────
+do_keep() {
+  need fzf
+  local names=() n
+  mapfile -t names < <(ls "$SNAPDIR" | grep -v '^keep-' | fzf -m --prompt="Pin snapshots to keep> ")
+  (( ${#names[@]} )) || { info "No snapshots selected."; return 0; }
+  for n in "${names[@]}"; do
+    sudo mv -- "$SNAPDIR/$n" "$SNAPDIR/keep-$n"
+    ok "Pinned keep-$n"
+  done
+}
+
+# ── Prune ──────────────────────────────────────────────────────────────────
+do_prune() {
+  # An old helper would treat --prune as a name prefix and take a snapshot instead.
+  grep -q -- '--prune' "$HELPER" 2>/dev/null || { err "Run: $SELF --install"; exit 1; }
+  exec sudo -n "$HELPER" --prune "$@"
+}
+
 # ── Install ────────────────────────────────────────────────────────────────
 do_install() {
   ensure_root "$@"
@@ -114,6 +150,30 @@ LOCK=/run/home-snapshot.lock
 BTRFS="$(command -v btrfs)"
 FLOCK="$(command -v flock)"
 
+if [[ "${1:-}" == "--prune" ]]; then
+  dry=${2:-}
+  [[ -z $dry || $dry == "--dry-run" ]] || { echo "Unknown option: $dry" >&2; exit 1; }
+  mapfile -t all < <(find "$SNAPDIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+  # ponytail: newest two dates that HAVE a boot snapshot, so uptime/suspend can't empty the list
+  days=" $(printf '%s\n' "${all[@]}" | sed -nE 's/^boot-([0-9]{4}-[0-9]{2}-[0-9]{2})-[0-9]{6}$/\1/p' \
+    | sort -ru | head -n 2 | tr '\n' ' ')"
+  [[ $days =~ [0-9] ]] || { echo "No boot snapshots, refusing to prune" >&2; exit 1; }
+  if [[ $dry != "--dry-run" ]]; then
+    exec 9>"$LOCK"
+    "$FLOCK" -w 600 9
+  fi
+  rc=0
+  for s in "${all[@]}"; do
+    [[ $s == keep-* ]] && continue
+    [[ $s =~ ^boot-([0-9]{4}-[0-9]{2}-[0-9]{2})-[0-9]{6}$ && $days == *" ${BASH_REMATCH[1]} "* ]] && continue
+    if [[ $dry == "--dry-run" ]]; then echo "would delete $s"
+    else "$BTRFS" subvolume delete "$SNAPDIR/$s" || rc=1; fi
+  done
+  # Deleted space comes back asynchronously; wait so the reported free space is real.
+  [[ $dry == "--dry-run" ]] || timeout 600 "$BTRFS" subvolume sync /home || rc=1
+  exit "$rc"
+fi
+
 PREFIX="${1:-boot-}"
 STAMP="$(date +%Y-%m-%d-%H%M%S)"
 NAME="${PREFIX}${STAMP}"
@@ -133,7 +193,7 @@ mapfile -t snaps < <(
 cutoff="$(date -d "$KEEP_DAYS days ago" +%Y-%m-%d)"
 for snap in "${snaps[@]}"; do
   [[ $snap =~ ([0-9]{4}-[0-9]{2}-[0-9]{2}) ]] || continue   # ponytail: no date in name → never prune
-  [[ "${BASH_REMATCH[1]}" < "$cutoff" ]] && "$BTRFS" subvolume delete "$SNAPDIR/$snap"
+  if [[ "${BASH_REMATCH[1]}" < "$cutoff" ]]; then "$BTRFS" subvolume delete "$SNAPDIR/$snap"; fi
 done
 HELPEREOF
   chown root:root "$HELPER"
@@ -193,7 +253,7 @@ WRAPPEREOF
   info "Take a manual snapshot now:  $SELF"
   info "View snapshots:              ls -1 $SNAPDIR"
   info "Boot-time snapshots run automatically via systemd"
-  info "Pin a snapshot forever:      snapshot-keep   (exempt from prune)"
+  info "Pin a snapshot forever:      $SELF --keep   (exempt from prune)"
   info "Retention: last 30 days (older pruned; keep-* pinned)"
 }
 
@@ -252,9 +312,13 @@ do_uninstall() {
 # ── Help ───────────────────────────────────────────────────────────────────
 show_help() {
   cat <<HELPEOF
-Usage: $SELF [--install | --uninstall]
+Usage: $SELF [--rm [NAME…] | --keep | --prune [--dry-run] | --install | --uninstall]
 
   (no args)      Take a manual snapshot of /home (must be installed first)
+  --rm [NAME…]   Delete snapshots; without names, pick them in fzf
+  --keep         Pick snapshots in fzf to pin (keep-<name>): never auto-pruned
+  --prune        Delete all but keep-* and the boot snapshots of the last two
+                 boot dates. No prompt! --dry-run only lists what would go.
   --install, -i  Set up the snapshot system (btrfs check, helper, systemd, sudoers)
   --uninstall    Remove the snapshot system (keeps existing snapshots)
 
@@ -269,6 +333,13 @@ HELPEOF
 case "${1:-}" in
   --install|-i)   do_install "$@";;
   --uninstall|-u) do_uninstall "$@";;
+  --rm)           shift; do_rm "$@";;
+  --keep)         do_keep;;
+  --prune)
+    case "$#:${2:-}" in
+      1:|2:--dry-run) shift; do_prune "$@";;
+      *) err "Usage: $SELF --prune [--dry-run]"; exit 1;;
+    esac;;
   -h|--help)      show_help;;
   '')             do_snapshot;;
   *)
