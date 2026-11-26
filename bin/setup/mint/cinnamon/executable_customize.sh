@@ -7,7 +7,7 @@ customize_cinnamon() {
     # How to open new windows
     gsettings set org.cinnamon.muffin placement-mode "center"
 
-    # set screensaver to 2 minutes
+    # set screensaver to 5 minutes
     gsettings set org.cinnamon.desktop.session idle-delay 300
 
     # switch capslock to esc
@@ -18,6 +18,9 @@ customize_cinnamon() {
 
     # Maximize on drag
     gsettings set org.cinnamon.muffin tile-maximize true
+
+    # Notification sound (resources/sfx/ has notification-1..4)
+    gsettings set org.cinnamon.sounds notification-file "$(dirname "$(realpath "$0")")/resources/sfx/notification-2.oga"
 }
 
 # Disable Grouped Window List Super+number shortcuts (all instances)
@@ -32,8 +35,9 @@ disable_grouped_window_list_super_num() {
     GROUPED_IDS=$(echo "$ENABLED_APPLETS" | grep -oP 'grouped-window-list(@[^:]+)?' | sort -u)
 
     if [ -z "$GROUPED_IDS" ]; then
-        echo "⚠️  No Grouped Window List applets found in enabled-applets." >&2
-        return 1
+        # Fresh install: applets not configured yet. Re-run after the first login.
+        echo "⚠️  No Grouped Window List applets found in enabled-applets; skipping." >&2
+        return 0
     fi
 
     # Step 2: Possible config directories
@@ -66,8 +70,8 @@ disable_grouped_window_list_super_num() {
     done
 
     if [ "$FOUND" -eq 0 ]; then
-        echo "❌ No config JSON files found for Grouped Window List applets." >&2
-        return 1
+        echo "⚠️  No config JSON files for Grouped Window List applets yet (log in once, re-run); skipping." >&2
+        return 0
     fi
 
     echo "✅ All Super+number shortcuts disabled."
@@ -76,7 +80,7 @@ disable_grouped_window_list_super_num() {
 
 install_polkit_password_rules() {
     echo "🔧 Installing password policy rules..."
-    sudo cp resources/10-my.rules /etc/polkit-1/rules.d/
+    sudo cp "$(dirname "$(realpath "$0")")/resources/10-my.rules" /etc/polkit-1/rules.d/
 }
 
 customize_cinnamon

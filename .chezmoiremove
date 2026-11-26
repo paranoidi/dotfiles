@@ -1,3 +1,15 @@
 .config/fish/conf.d/99-editor.fish
 bin/snapshot-keep
 bin/snapshot-rm
+# 2026-11-26 setup refactor: moved into bin/setup/{common,mint,retired} or dropped
+bin/setup/enable-zram.sh
+bin/setup/enable-auto-upgrades.sh
+bin/setup/scheduler.sh
+bin/setup/cake-shape
+bin/snapshot-home
+bin/enable-auto-upgrades.sh
+# gnome-terminal retired
+bin/terminal/export-terminal-settings.sh
+bin/terminal/resources/gnome-terminal.dconf
+# 2026-11-26: ~/bin/cinnamon retired; contents live in bin/setup/{common,mint}, bin/terminal
+bin/cinnamon

@@ -48,6 +48,10 @@ echo "Updating package lists..."
 sudo apt-get update
 
 echo "Installing Firefox..."
-sudo apt-get install -y firefox
+# Mint ships its own build (e.g. 161.0+linuxmint1); Mozilla's same release
+# (161.0~build1) sorts lower, so the first switch counts as a downgrade. The pin
+# (1000) keeps Mozilla's build from then on; re-runs are a no-op.
+sudo apt-get install -y --allow-downgrades firefox
 
-echo "Done! Firefox has been installed from the Mozilla APT repository."
+apt-cache policy firefox | sed -n 2,3p
+echo "Done! Firefox is from the Mozilla APT repository (preferred over Mint's build)."

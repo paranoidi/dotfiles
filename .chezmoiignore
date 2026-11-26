@@ -3,3 +3,9 @@ dot_config/mise/mise.lock
 {{ if not (stat (joinPath .chezmoi.homeDir ".config/chezmoi/key.txt")) -}}
 .config/movie-info/config.json
 {{ end -}}
+
+# Mint desktop setup (+ retired experiments) only where Cinnamon is installed
+{{ if not (lookPath "cinnamon") -}}
+bin/setup/mint
+bin/setup/retired
+{{ end -}}

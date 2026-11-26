@@ -1,0 +1,227 @@
+[/]
+custom-list=['custom0', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'custom7', 'custom8', 'custom9', 'custom10', 'custom11', 'custom12', 'custom13', 'custom14', 'custom15', 'custom16', 'custom17', 'custom18', 'custom19', 'custom20', 'custom21', 'custom22', 'custom23', 'custom24']
+looking-glass-keybinding=['<Shift><Super>l']
+show-desklets=@as []
+
+[custom-keybindings/custom0]
+binding=['Print']
+command='gnome-screenshot --interactive'
+name='Screenshot'
+
+[custom-keybindings/custom1]
+binding=['<Primary>AudioMute']
+command='/home/paranoidi/bin/shortcut2mqtt.sh avr_mute'
+name='AVR mute'
+
+[custom-keybindings/custom10]
+binding=['<Super>F7']
+command='/home/paranoidi/bin/shortcut2mqtt.sh active'
+name='Active'
+
+[custom-keybindings/custom11]
+binding=['<Super>F8']
+command='/home/paranoidi/bin/shortcut2mqtt.sh avr_heavy'
+name='AVR dyn heavy'
+
+[custom-keybindings/custom12]
+binding=['<Super>F5']
+command='/home/paranoidi/bin/shortcut2mqtt.sh bedroom_off'
+name='Bedroom lights off'
+
+[custom-keybindings/custom13]
+binding=['<Primary><Super>F12']
+command='/home/paranoidi/bin/shortcut2mqtt.sh brightness_up'
+name='Brightness+'
+
+[custom-keybindings/custom14]
+binding=['<Primary><Super>F11']
+command='/home/paranoidi/bin/shortcut2mqtt.sh brightness_down'
+name='Brightness-'
+
+[custom-keybindings/custom15]
+binding=['<Super>Print']
+command='/home/paranoidi/bin/shortcut2mqtt.sh power_3d_printer'
+name='Power 3d printer'
+
+[custom-keybindings/custom16]
+binding=['<Primary><Alt>Delete']
+command='xkill'
+name='xkill'
+
+[custom-keybindings/custom17]
+binding=['<Super>a']
+command='term-chat.sh'
+name='AI chat'
+
+[custom-keybindings/custom18]
+binding=['<Super>f']
+command='firefox_workaround.sh'
+name='Firefox workaround'
+
+[custom-keybindings/custom19]
+binding=['<Primary><Shift><Alt>Delete']
+command='/home/paranoidi/bin/shortcut2mqtt.sh panic'
+name='Panic'
+
+[custom-keybindings/custom2]
+binding=['<Primary>AudioLowerVolume']
+command='/home/paranoidi/bin/shortcut2mqtt.sh avr_vol_down'
+name='AVR vol-'
+
+[custom-keybindings/custom20]
+binding=['<Super>r']
+command='/home/paranoidi/bin/shortcut2mqtt.sh reload_pyscript'
+name='Pyscript reload'
+
+[custom-keybindings/custom21]
+binding=['<Super>F3']
+command='/home/paranoidi/bin/shortcut2mqtt.sh procaster_vol_up'
+name='PCaster Vol+'
+
+[custom-keybindings/custom22]
+binding=['<Super>F2']
+command='/home/paranoidi/bin/shortcut2mqtt.sh procaster_vol_down'
+name='PCaster Vol-'
+
+[custom-keybindings/custom23]
+binding=['<Super>F1']
+command='/home/paranoidi/bin/shortcut2mqtt.sh procaster_pc'
+name='Procaster PC'
+
+[custom-keybindings/custom24]
+binding=['XF86AudioPlay']
+command='/home/paranoidi/bin/setup/mint/cinnamon/media-play-or-launch'
+name='Play/pause or launch YouTube Music'
+
+[custom-keybindings/custom3]
+binding=['<Primary>AudioRaiseVolume']
+command='/home/paranoidi/bin/shortcut2mqtt.sh avr_vol_up'
+name='AVR vol+'
+
+[custom-keybindings/custom4]
+binding=['<Primary>AudioPlay']
+command='/home/paranoidi/bin/shortcut2mqtt.sh avr_play_pause'
+name='AVR play/pause'
+
+[custom-keybindings/custom5]
+binding=['<Super>F12']
+command='/home/paranoidi/bin/shortcut2mqtt.sh mod_bedroom_up'
+name='Mod bedroom up'
+
+[custom-keybindings/custom6]
+binding=['<Super>F11']
+command='/home/paranoidi/bin/shortcut2mqtt.sh mod_bedroom_down'
+name='Mod bedroom down'
+
+[custom-keybindings/custom7]
+binding=['<Super>F10']
+command='/home/paranoidi/bin/shortcut2mqtt.sh mod_bedroom_max'
+name='Mod bedroom max'
+
+[custom-keybindings/custom8]
+binding=['<Super>F9']
+command='/home/paranoidi/bin/shortcut2mqtt.sh mod_bedroom_reset'
+name='Mod bedroom reset'
+
+[custom-keybindings/custom9]
+binding=['<Super>F6']
+command='/home/paranoidi/bin/shortcut2mqtt.sh chill'
+name='Chill'
+
+[media-keys]
+logout=@as []
+play=@as []
+screensaver=['<Super>l', 'XF86ScreenSaver']
+screenshot=@as []
+suspend=['<Primary><Super>s']
+
+[wm]
+activate-window-menu=@as []
+begin-move=@as []
+begin-resize=@as []
+close=['<Alt>F4', '<Super>w']
+decrease-opacity=@as []
+increase-opacity=@as []
+lower=@as []
+maximize=@as []
+maximize-horizontally=@as []
+maximize-vertically=@as []
+minimize=@as []
+move-to-center=@as []
+move-to-corner-ne=@as []
+move-to-corner-nw=@as []
+move-to-corner-se=@as []
+move-to-corner-sw=@as []
+move-to-monitor-down=['<Super><Shift>Down']
+move-to-monitor-left=['<Super><Shift>Left']
+move-to-monitor-right=['<Super><Shift>Right']
+move-to-monitor-up=['<Super><Shift>Up']
+move-to-side-e=@as []
+move-to-side-n=@as []
+move-to-side-s=@as []
+move-to-side-w=@as []
+move-to-workspace-1=['<Primary><Super>1']
+move-to-workspace-10=@as []
+move-to-workspace-11=@as []
+move-to-workspace-12=@as []
+move-to-workspace-2=['<Primary><Super>2']
+move-to-workspace-3=['<Primary><Super>3']
+move-to-workspace-4=['<Primary><Super>4']
+move-to-workspace-5=['<Primary><Super>5']
+move-to-workspace-6=['<Primary><Super>6']
+move-to-workspace-7=@as []
+move-to-workspace-8=@as []
+move-to-workspace-9=@as []
+move-to-workspace-down=@as []
+move-to-workspace-left=['<Primary><Super>Right']
+move-to-workspace-new=@as []
+move-to-workspace-right=['<Primary><Super>Left']
+move-to-workspace-up=@as []
+panel-run-dialog=@as []
+push-snap-down=@as []
+push-snap-left=@as []
+push-snap-right=@as []
+push-snap-up=@as []
+push-tile-down=['<Super>Down']
+push-tile-left=['<Super>Left']
+push-tile-right=['<Super>Right']
+push-tile-up=['<Super>Up']
+raise=@as []
+raise-or-lower=@as []
+rotate-monitor=@as []
+set-spew-mark=@as []
+show-desktop=['<Super>d']
+switch-group=@as []
+switch-group-backward=@as []
+switch-input-source=@as []
+switch-input-source-backward=@as []
+switch-monitor=@as []
+switch-panels=['<Control><Alt>Tab']
+switch-panels-backward=['<Shift><Control><Alt>Tab']
+switch-to-workspace-1=['<Super>1']
+switch-to-workspace-10=@as []
+switch-to-workspace-11=@as []
+switch-to-workspace-12=@as []
+switch-to-workspace-2=['<Super>2']
+switch-to-workspace-3=['<Super>3']
+switch-to-workspace-4=['<Super>4']
+switch-to-workspace-5=['<Super>5']
+switch-to-workspace-6=['<Super>6']
+switch-to-workspace-7=@as []
+switch-to-workspace-8=@as []
+switch-to-workspace-9=@as []
+switch-to-workspace-down=['<Shift><Super>Tab']
+switch-to-workspace-left=@as []
+switch-to-workspace-right=@as []
+switch-to-workspace-up=['<Super>Tab']
+switch-windows=['<Alt>Tab']
+switch-windows-backward=['<Shift><Alt>Tab']
+tab-popup-cancel=@as []
+tab-popup-select=@as []
+toggle-above=['<Primary><Shift><Alt><Super>Tab']
+toggle-fullscreen=@as []
+toggle-maximized=@as []
+toggle-on-all-workspaces=@as []
+toggle-recording=@as []
+toggle-shaded=@as []
+unmaximize=@as []

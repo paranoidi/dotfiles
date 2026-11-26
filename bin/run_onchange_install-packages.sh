@@ -69,7 +69,11 @@ _apt_out_filter() {
 }
 
 _run_apt() {
-    sudo apt "$@" 2>&1 | _apt_out_filter
+    # Output is filtered, so any interactive prompt (needrestart's "restart
+    # services?" dialog, debconf questions) would hang invisibly. sudo strips
+    # env, hence `env`.
+    sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+        apt "$@" </dev/null 2>&1 | _apt_out_filter
     return "${PIPESTATUS[0]}"
 }
 

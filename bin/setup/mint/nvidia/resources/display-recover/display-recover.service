@@ -1,0 +1,11 @@
+[Unit]
+Description=Blind display-recovery hotkeys (evdev, works when X is dead)
+Documentation=file:///usr/local/lib/display-recover/display-recover.sh
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/display-recover/display-recover-hotkey.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

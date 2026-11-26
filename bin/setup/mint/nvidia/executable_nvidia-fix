@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+#
+# nvidia-fix -- enable/disable NVIDIA display EDID override
+#
+# PROBLEM
+# --------
+# On resume from screensaver (and occasionally on boot), the NVIDIA driver
+# falls back to 640x480 at 59 Hz even though the monitor is a 4K 240 Hz
+# panel (Samsung Odyssey G80SD) connected via DisplayPort.
+#
+# Symptoms:
+#   - xrandr shows DP-0 connected at 640x480 with no other modes
+#   - Display settings UI shows everything as "unavailable"
+#   - The monitor reports 0mm x 0mm physical size
+#   - nvidia-smi works fine — GPU and driver are operational
+#
+# Root cause — dual EDID reads:
+#   The kernel DRM layer holds the correct EDID on the physical connector
+#   (card1-DP-1 in /sys/class/drm/), but the NVIDIA DRM/KMS userspace
+#   layer (nvidia_drm) maps the display to xrandr connector DP-0 with a
+#   separate, corrupted EDID read. The corrupted EDID header is valid but
+#   all timing descriptor blocks are zeros — no detailed timings, no
+#   established timings — so the driver can only offer 640x480 as a
+#   fallback.
+#
+#   Attempts to add a new mode via xrandr fail because the NVIDIA driver's
+#   mode validator rejects any mode not listed in the (corrupt) EDID, even
+#   though the same mode passes with a correct EDID. The driver effectively
+#   caches the bad EDID for the lifetime of the X session.
+#
+#   Restarting Cinnamon (cinnamon --replace), switching TTYs, toggling
+#   DPMS, and re-setting EDID via xrandr --set all fail — the corrupt data
+#   is baked into nvidia_drm until the GPU or display manager resets.
+#
+# FIX
+# ---
+# We bypass the monitor's own EDID read entirely and tell the NVIDIA driver
+# to use a known-good EDID capture taken from the kernel DRM sysfs node
+# (which always has the correct data). This is done via nvidia-xconfig's
+# CustomEDID option in xorg.conf.
+#
+# Why this works:
+#   The kernel DRM connector (card1-DP-1) reads the EDID directly from the
+#   monitor hardware via the I²C DDC channel at module load time, before
+#   userspace X11 RandR takes over. This read is always correct. The NVIDIA
+#   userspace layer's read on DP-0 sometimes gets a stale or partial result
+#   (possibly a race in DP link training or the screensaver power-save
+#   cycle). By hard-coding the known-good EDID, we eliminate the unreliable
+#   second read.
+#
+# Drawback:
+#   If you swap to a different monitor, the custom EDID will provide wrong
+#   timings. Run --disable before swapping, or --enable again after
+#   swapping (the script re-captures from sysfs each time).
+#
+# Usage:
+#   nvidia-fix --enable   Install custom EDID override (needs sudo + X restart)
+#   nvidia-fix --disable  Remove override and restore original auto-detection
+#
+
+set -euo pipefail
+
+NAME="$(basename "$0")"
+EDID_STORE="$HOME/.local/share/nvidia-fix/edid.bin"
+XORG_CONF="/etc/X11/xorg.conf"
+BACKUP_CONF="/etc/X11/xorg.conf.nvidia-fix.bak"
+CONNECTOR="DP-0"
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+die() { echo "$NAME: $*" >&2; exit 1; }
+info() { echo "✔ $*"; }
+
+ensure_edid() {
+    if [[ ! -s "$EDID_STORE" ]]; then
+        mkdir -p "$(dirname "$EDID_STORE")"
+        # /sys/class/drm/card1-DP-1/edid is 0 bytes under nvidia-drm (that is how a
+        # 0-byte edid.bin sat here from 2026-06-02 to 09-10, silently disabling the
+        # fix). RandR exposes the driver's EDID as a hex property instead.
+        xrandr --props | awk -v out="$CONNECTOR" '$1==out{c=1} c&&/EDID:/{f=1;next}
+            f&&/^\t\t[0-9a-f]{32}$/{gsub(/\t/,"");printf "%s",$0;next} f{exit}' \
+            | xxd -r -p > "$EDID_STORE"
+        (( $(wc -c < "$EDID_STORE") >= 128 )) || die "EDID capture from xrandr is empty; is $CONNECTOR connected?"
+        info "Saved monitor EDID to $EDID_STORE ($(wc -c < "$EDID_STORE") bytes)"
+    else
+        info "EDID already cached at $EDID_STORE"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# actions
+# ---------------------------------------------------------------------------
+cmd_enable() {
+    echo "Enabling custom EDID override for $CONNECTOR ..."
+
+    ensure_edid
+
+    if grep -qs "CustomEDID.*${EDID_STORE}" "$XORG_CONF"; then
+        info "Already enabled: $XORG_CONF has CustomEDID for $CONNECTOR"
+        return 0
+    fi
+
+    # Back up existing xorg.conf if present and not already backed up
+    if [[ -f "$XORG_CONF" && ! -f "$BACKUP_CONF" ]]; then
+        sudo cp "$XORG_CONF" "$BACKUP_CONF"
+        info "Backed up $XORG_CONF -> $BACKUP_CONF"
+    fi
+
+    # Generate X config with the custom EDID override
+    sudo nvidia-xconfig --custom-edid="${CONNECTOR}:${EDID_STORE}" >/dev/null
+    info "Wrote $XORG_CONF with CustomEDID for $CONNECTOR"
+
+    echo
+    echo "The fix will take effect after you restart your display session."
+    echo "  sudo systemctl restart lightdm"
+    echo "(or just log out and back in from the Cinnamon menu)"
+}
+
+cmd_disable() {
+    echo "Disabling custom EDID override ..."
+
+    if [[ -f "$BACKUP_CONF" ]]; then
+        sudo cp "$BACKUP_CONF" "$XORG_CONF"
+        info "Restored original $XORG_CONF from backup"
+    elif [[ -f "$XORG_CONF" ]]; then
+        sudo rm "$XORG_CONF"
+        info "Removed $XORG_CONF (no backup was present)"
+    else
+        info "No xorg.conf found — nothing to disable"
+    fi
+
+    echo
+    echo "Override removed. Restart your display session to return to auto-detection:"
+    echo "  sudo systemctl restart lightdm"
+}
+
+# ---------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------
+case "${1:-}" in
+    --enable)
+        cmd_enable
+        ;;
+    --disable)
+        cmd_disable
+        ;;
+    *)
+        echo "Usage: $NAME --enable|--disable"
+        echo
+        echo "  --enable   Install a permanent custom EDID override for DP-0"
+        echo "             (prevents 640×480 fallback on resume and boot)"
+        echo "  --disable  Remove the override and return to auto-detection"
+        exit 0
+        ;;
+esac

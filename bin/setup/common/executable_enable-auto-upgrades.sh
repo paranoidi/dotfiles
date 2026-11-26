@@ -2,6 +2,7 @@
 set -euo pipefail
 
 AUTO_UPGRADES_CONF="/etc/apt/apt.conf.d/20auto-upgrades"
+EXTRA_ORIGINS_CONF="/etc/apt/apt.conf.d/52unattended-upgrades-extra-origins"
 
  die() {
   echo "error: $*" >&2
@@ -40,32 +41,47 @@ install_unattended_upgrades() {
   as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y unattended-upgrades
 }
 
-write_auto_upgrades_config() {
-  local desired backup
+# write_conf <path>: install stdin as <path> unless identical (idempotent; backs up a differing file).
+write_conf() {
+  local conf="$1" desired backup
   desired="$(mktemp)"
+  cat >"${desired}"
 
-  cat >"${desired}" <<'EOF'
+  if [[ -f "${conf}" ]] && cmp -s "${desired}" "${conf}"; then
+    info "${conf} is already configured"
+    rm -f "${desired}"
+    return
+  fi
+
+  if [[ -f "${conf}" ]]; then
+    backup="${conf}.bak.$(date +%Y%m%d%H%M%S)"
+    info "backing up existing ${conf} to ${backup}"
+    as_root cp --archive "${conf}" "${backup}"
+  fi
+
+  info "configuring ${conf}"
+  as_root install -m 0644 "${desired}" "${conf}"
+  rm -f "${desired}"
+}
+
+write_auto_upgrades_config() {
+  write_conf "${AUTO_UPGRADES_CONF}" <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Download-Upgradeable-Packages "1";
 APT::Periodic::AutocleanInterval "7";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+}
 
-  if [[ -f "${AUTO_UPGRADES_CONF}" ]] && cmp -s "${desired}" "${AUTO_UPGRADES_CONF}"; then
-    info "${AUTO_UPGRADES_CONF} is already configured"
-    rm -f "${desired}"
-    return
-  fi
-
-  if [[ -f "${AUTO_UPGRADES_CONF}" ]]; then
-    backup="${AUTO_UPGRADES_CONF}.bak.$(date +%Y%m%d%H%M%S)"
-    info "backing up existing ${AUTO_UPGRADES_CONF} to ${backup}"
-    as_root cp --archive "${AUTO_UPGRADES_CONF}" "${backup}"
-  fi
-
-  info "configuring ${AUTO_UPGRADES_CONF}"
-  as_root install -m 0644 "${desired}" "${AUTO_UPGRADES_CONF}"
-  rm -f "${desired}"
+# Third-party repos whose updates unattended-upgrades may install. Matched by host:
+# Mozilla's Release "Origin" is an internal namespace string. Inert where the repo
+# isn't configured (servers), so it is safe on every machine.
+write_extra_origins_config() {
+  write_conf "${EXTRA_ORIGINS_CONF}" <<'EOF'
+Unattended-Upgrade::Origins-Pattern {
+        "site=packages.mozilla.org";
+};
+EOF
 }
 
 timer_exists() {
@@ -96,6 +112,7 @@ main() {
   require_apt_unattended_upgrades
   install_unattended_upgrades
   write_auto_upgrades_config
+  write_extra_origins_config
   enable_apt_timers
   info "automatic unattended upgrades are configured"
 }

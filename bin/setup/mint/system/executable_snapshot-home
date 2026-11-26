@@ -246,6 +246,7 @@ set -euo pipefail
 exec "$SELF_ABS" "\$@"
 WRAPPEREOF
   chmod 755 "$WRAPPER"
+  chown "$INSTALL_USER:" "$WRAPPER"   # created as root; keep it user-owned
   ok "Wrapper created — run \`home-snapshot\` anytime"
 
   echo

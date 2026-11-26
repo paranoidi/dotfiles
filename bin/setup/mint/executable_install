@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Set up a Mint Cinnamon desktop/laptop (chezmoi deploys this only where cinnamon exists). Run as your user; steps call sudo themselves.
+# Every step is idempotent: on failure, fix the cause and re-run the whole thing.
+set -euo pipefail
+
+D=$(dirname "$(realpath "$0")")
+C=$D/cinnamon
+N=$D/nvidia
+
+step() { echo; echo "==> $*"; }
+
+step "Block GNOME metapackages";  "$C/no-gnomes"
+step "Packages";                  "$C/packages.sh"
+step "Firefox (Mozilla APT)";     "$C/install-firefox.sh"
+step "Cinnamon settings";         "$C/customize.sh"
+step "Keyboard remaps";           "$C/customize-keyboard.sh"
+
+# Always loaded: GUI edits to shortcuts are reverted unless dumped first:
+#   dconf dump /org/cinnamon/desktop/keybindings/ > "$(chezmoi source-path)/bin/setup/mint/cinnamon/resources/shortcuts.dconf"
+step "Keyboard shortcuts"
+dconf load /org/cinnamon/desktop/keybindings/ < "$C/resources/shortcuts.dconf"
+# After the load: repoints the Play binding at this checkout's script path.
+step "Play key";                  "$C/media-play-or-launch" install
+
+step "Autostart";                 "$C/install-autostart.sh"
+step "Proton-GE";                 "$C/install-proton-ge.sh"
+
+if [[ $(findmnt -n -o FSTYPE /home) == btrfs ]]; then
+    step "Btrfs /home snapshots";  "$D/system/snapshot-home" --install
+else
+    step "/home is not btrfs, skipping snapshots"
+fi
+
+restart=
+if command -v nvidia-smi >/dev/null; then
+    step "Display-recover hotkeys"; "$N/display-recover.sh" install
+    # The curve is tuned for this card; laptop GPUs rarely expose fan control.
+    if nvidia-smi --query-gpu=name --format=csv,noheader | grep -qi 'RTX 2070 SUPER'; then
+        step "NVIDIA fan curve";  "$N/install-nvidia-fancurve.sh"
+    else
+        step "Not an RTX 2070 Super, skipping fan curve"
+    fi
+    # EDID override is for one monitor: match its name inside the EDID hex.
+    if xrandr --props | tr -d ' \t\n' | grep -q "$(printf 'Odyssey G80SD' | xxd -p)"; then
+        step "NVIDIA EDID override (Odyssey G80SD)"
+        before=$(sha256sum /etc/X11/xorg.conf 2>/dev/null || true)
+        "$N/nvidia-fix" --enable
+        [[ $(sha256sum /etc/X11/xorg.conf 2>/dev/null || true) == "$before" ]] || restart=1
+    else
+        step "No Odyssey G80SD connected, skipping EDID override"
+    fi
+else
+    step "No NVIDIA GPU, skipping nvidia/"
+fi
+
+# Shared with servers: lives in ../common, not duplicated here.
+step "zram swap";                 "$D/../common/enable-zram.sh"
+step "Unattended upgrades";       "$D/../common/enable-auto-upgrades.sh"
+
+echo
+echo "✅ Done."
+[[ -z $restart ]] || echo "⚠️  /etc/X11/xorg.conf changed: log out and back in (or: sudo systemctl restart lightdm)."

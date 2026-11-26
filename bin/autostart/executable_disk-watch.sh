@@ -9,7 +9,7 @@ set -uo pipefail
 WARN_GB=${WARN_GB:-20}
 CRIT_GB=${CRIT_GB:-10}
 INTERVAL=${INTERVAL:-20}
-PRUNE_CMD=${PRUNE_CMD:-$HOME/bin/snapshot-home}
+PRUNE_CMD=${PRUNE_CMD:-$HOME/bin/home-snapshot}   # wrapper from mint/system/snapshot-home --install
 
 MQTT_ENV=${MQTT_ENV:-$HOME/.config/claude-usage-mqtt.env}   # MQTT_USER, MQTT_PASS
 [[ -r $MQTT_ENV ]] && . "$MQTT_ENV"
