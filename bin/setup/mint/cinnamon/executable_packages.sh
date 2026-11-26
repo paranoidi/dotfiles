@@ -7,7 +7,7 @@ set -euo pipefail
 REMOVE="warpinator celluloid hypnotix matrix rhythmbox transmission transmission-common transmission-gtk thunderbird drawing simple-scan"
 
 # APT packages to install
-APT="keepassxc htop silversearcher-ag copyq shellcheck vlc"
+APT="keepassxc htop silversearcher-ag copyq shellcheck vlc sshfs"
 
 # Flatpak packages to install (full Flatpak IDs, from flathub)
 FLATPAK="com.discordapp.Discord"

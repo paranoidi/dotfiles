@@ -24,6 +24,7 @@ step "Play key";                  "$C/media-play-or-launch" install
 
 step "Autostart";                 "$C/install-autostart.sh"
 step "Proton-GE";                 "$C/install-proton-ge.sh"
+step "virt-manager (KVM/libvirt)"; "$C/install-virt-manager.sh"
 
 if [[ $(findmnt -n -o FSTYPE /home) == btrfs ]]; then
     step "Btrfs /home snapshots";  "$D/system/snapshot-home" --install
