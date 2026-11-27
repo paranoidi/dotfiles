@@ -1,0 +1,288 @@
+#!/usr/bin/env bash
+# rotate-keys — replace an ssh key and revoke the old one. See usage() or run -h.
+set -euo pipefail
+
+usage() {
+    cat <<'USAGE'
+Usage: rotate-keys ssh [KEY]
+       rotate-keys github [KEY]
+       rotate-keys report
+       rotate-keys revoke <KEY.pub | COMMENT>
+
+Replace an ssh key with a new ed25519 key and revoke the old one.
+
+  ssh     Every host in ~/.ssh/config whose IdentityFile list (ssh -G) includes KEY,
+          except github.com. Per host: copy the new key, log in with ONLY the new
+          key, remove the old key from authorized_keys (backup kept as
+          authorized_keys.bak-<stamp>), log in again. OPNsense keeps its keys in
+          config.xml: the script says what to paste in the GUI; re-run to confirm.
+          KEY defaults to ~/.ssh/id_ed25519, else ~/.ssh/id_rsa.
+  github  Add the new key to GitHub with gh, log in with it, delete the old key.
+          Needs: gh auth refresh -h github.com -s admin:public_key
+          KEY defaults to the IdentityFile of Host github.com.
+  report  List the comment of every key in authorized_keys on every host in
+          ~/.ssh/config (github.com excluded), to spot keys that should be gone.
+          Key login only; hosts that would ask for a password are reported.
+  revoke  Remove a key from authorized_keys on every host in ~/.ssh/config
+          (github.com excluded), matched by the key in KEY.pub, or, if no such
+          file exists, by its exact comment as `report` prints it. Backup kept as
+          authorized_keys.bak-<stamp>. Refuses a key this machine logs in with.
+
+An RSA/ECDSA/DSA key is replaced by ~/.ssh/id_ed25519, any other key in place.
+A key shared by ssh hosts and github.com is refused: give GitHub its own key.
+
+Re-run safe: the pending new key (<KEY>.new) is reused, finished hosts are no-ops.
+The old private key is renamed <KEY>.revoked-<stamp> once everything is done
+(or you say so). SSH_CONFIG overrides ~/.ssh/config.
+If KEY's path goes away, uses of it in /etc/fstab and ~/bin are listed to fix by hand.
+USAGE
+}
+die() { echo "rotate-keys: $*" >&2; exit 1; }
+
+cfg=${SSH_CONFIG:-$HOME/.ssh/config}
+stamp=$(date +%F-%H%M)
+# ponytail: top-level Host lines only; add Include support if the config ever uses it
+aliases() { awk 'tolower($1)=="host" { for (i = 2; i <= NF; i++) if ($i !~ /[*?!]/) print $i }' "$cfg"; }
+ssh_hosts() {
+    local a
+    for a in $(aliases); do
+        ssh -F "$cfg" -G "$a" 2>/dev/null | grep -qx 'hostname github.com' || echo "$a"
+    done
+}
+
+# strip_key <blob|comment> <value> <ssh command...>
+# Removes matching keys from the remote ~/.ssh/authorized_keys and prints how many.
+# exit 0: removed, 4: none present, 3: OPNsense (keys live in config.xml), other: error
+strip_key() {
+    local kind=$1 val=$2; shift 2
+    # the value travels inside the script (stdin), not as an argument: a comment has
+    # spaces, and the remote login shell (fish, csh) would re-split arguments
+    { printf "K=%s V='%s' S=%s\n" "$kind" "${val//\'/\'\\\'\'}" "$stamp"; cat <<'EOF'; } | "$@" sh -s
+export K V
+f=$HOME/.ssh/authorized_keys
+# comment = fields after the blob; the key type field locates the blob even when
+# options (from="...", command=...) come first
+prog='function hit(  i, j, c) {
+    for (i = 1; i <= NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) break
+    if (i >= NF) return 0
+    if (ENVIRON["K"] == "blob") return $(i + 1) == ENVIRON["V"]
+    c = ""; for (j = i + 2; j <= NF; j++) c = c (c == "" ? "" : " ") $j
+    return c == ENVIRON["V"]
+}'
+[ -f "$f" ] || exit 4
+n=$(awk "$prog"' hit() { n++ } END { print n + 0 }' "$f") || exit 1
+[ "$n" -gt 0 ] || exit 4
+[ -f /conf/config.xml ] && exit 3
+cp "$f" "$f.bak-$S" || exit 1
+awk "$prog"' !hit()' "$f" > "$f.tmp" || exit 1
+# cat >, not mv: Proxmox's authorized_keys is a symlink into /etc/pve
+cat "$f.tmp" > "$f" && rm -f "$f.tmp" || exit 1
+echo "$n"
+EOF
+}
+
+revoke() {
+    local arg=${1:-} kind val desc a rc n inuse words failed=()
+    [[ -n $arg ]] || die "usage: rotate-keys revoke <KEY.pub | COMMENT>"
+    if [[ -f $arg ]]; then
+        kind=blob val=$(awk '{print $2}' "$arg") desc=$(ssh-keygen -lf "$arg") || die "$arg is not a public key"
+    else
+        # whitespace collapsed, same as the remote match and `report` output
+        read -ra words <<<"$arg"
+        kind=comment val=${words[*]} desc="comment \"${words[*]}\""
+    fi
+    # never revoke a key this machine logs in with: config IdentityFiles + agent
+    inuse=$(
+        for a in $(aliases); do ssh -F "$cfg" -G "$a" 2>/dev/null | awk '$1 == "identityfile" { print $2 }'; done |
+            sort -u | while read -r f; do f=${f/#\~/$HOME}; [[ ! -f $f.pub ]] || cat "$f.pub"; done
+        ssh-add -L 2>/dev/null || true
+    )
+    K=$kind V=$val awk '{ c = $3; for (i = 4; i <= NF; i++) c = c " " $i }
+        (ENVIRON["K"] == "blob" ? $2 : c) == ENVIRON["V"] { f = 1 } END { exit !f }' <<<"$inuse" &&
+        die "that key is in use here (config IdentityFile or ssh-agent); rotate it instead"
+
+    mapfile -t hosts < <(ssh_hosts)
+    echo "Revoke $desc"
+    echo "from authorized_keys on:"
+    printf '  %s\n' "${hosts[@]}"
+    read -rp "Proceed? [y/N] " a
+    [[ $a == [yY] ]] || exit 1
+    for a in "${hosts[@]}"; do
+        echo "== $a"
+        rc=0
+        n=$(strip_key "$kind" "$val" ssh -F "$cfg" -T -o BatchMode=yes -o ConnectTimeout=5 "$a") || rc=$?
+        case $rc in
+            0) echo "removed $n (backup: ~/.ssh/authorized_keys.bak-$stamp)"
+               ssh -F "$cfg" -T -o BatchMode=yes -o ConnectTimeout=5 "$a" true </dev/null 2>/dev/null ||
+                   echo "!! key login to $a no longer works; restore the backup there (password login)" ;;
+            4) echo "not present" ;;
+            3) echo ">> OPNsense: System > Access > Users > root > Authorized keys, delete it there"
+               failed+=("$a") ;;
+            255) echo "!! unreachable or key login refused"; failed+=("$a") ;;
+            *) echo "!! removal failed"; failed+=("$a") ;;
+        esac
+    done
+    ((${#failed[@]} == 0)) || { echo "Not done: ${failed[*]}. Re-run to retry."; exit 1; }
+}
+
+report() {
+    local alias out err
+    err=$(mktemp)
+    for alias in $(ssh_hosts); do
+        echo "$alias"
+        if ! out=$(ssh -F "$cfg" -T -o BatchMode=yes -o ConnectTimeout=5 "$alias" cat .ssh/authorized_keys </dev/null 2>"$err"); then
+            echo "!! $(tail -n1 "$err")"; echo; continue
+        fi
+        # comment = everything after the blob; the key type field locates the blob
+        # even when options (from="...", command=...) come first
+        awk '
+            /^[[:space:]]*(#|$)/ { next }
+            {
+                for (i = 1; i <= NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) break
+                if (i >= NF) next
+                c = ""; for (j = i + 2; j <= NF; j++) c = c (c == "" ? "" : " ") $j
+                if (c == "") c = "(no comment) " $i " ..." substr($(i + 1), length($(i + 1)) - 7)
+                keys[++n] = c
+            }
+            END { for (k = 1; k <= n; k++) print "- " keys[k] }' <<<"$out"
+        echo
+    done
+    rm -f "$err"
+}
+
+mode=${1:-}
+case $mode in
+    ssh | github) ;;
+    report) report; exit 0 ;;
+    revoke) revoke "${2:-}"; exit 0 ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+esac
+old=${2:-}
+if [[ -z $old ]]; then
+    if [[ $mode == ssh ]]; then
+        cands=(~/.ssh/id_ed25519 ~/.ssh/id_rsa)
+    else
+        mapfile -t cands < <(ssh -F "$cfg" -G github.com 2>/dev/null | awk '$1 == "identityfile" { print $2 }')
+    fi
+    for k in "${cands[@]}"; do k=${k/#\~/$HOME}; [[ -f $k ]] && { old=$k; break; }; done
+fi
+[[ -n $old && -f $old && -f $old.pub ]] || die "need a private key and its .pub (looked for: ${old:-${cands[*]}})"
+old=$(realpath "$old")
+case $(basename "$old") in
+    id_rsa | id_dsa | id_ecdsa) target=$(dirname "$old")/id_ed25519 ;;
+    *) target=$old ;;
+esac
+[[ $target == "$old" || ! -e $target ]] || die "$target already exists; rotate that key first"
+new=$target.new
+old_blob=$(awk '{print $2}' "$old.pub")
+fp() { ssh-keygen -lf "$1" | awk '{print $2}'; }
+
+# Hardcoded paths ssh -G can't see (2026-11-22: fstab's sshfs mount broke at next boot).
+# Nothing to warn about when the key is replaced in place: the path stays valid.
+warn_paths() {
+    [[ $target != "$old" ]] || return 0
+    local re hits
+    # from $HOME on, so ~/, $HOME/ and absolute spellings all match
+    re=$(sed 's/[][\.*^$+?(){}|]/\\&/g' <<<"${old#"$HOME"}")
+    # trailing class: id_rsa must not match id_rsa_github or id_rsa.revoked-...
+    hits=$(grep -rnIsE --exclude="$(basename "$0")" "$re(\.pub)?([^[:alnum:]_.-]|\$)" /etc/fstab ~/bin) || true
+    [[ -z $hits ]] || printf '!! still points at %s, change to %s:\n%s\n' "$old" "$target" "$hits"
+}
+
+# --- who uses the key ---------------------------------------------------------
+hosts=() github=0
+for alias in $(aliases); do
+    conf=$(ssh -F "$cfg" -G "$alias" 2>/dev/null) || continue
+    uses=0
+    while read -r _ f; do [[ ${f/#\~/$HOME} == "$old" ]] && uses=1; done < <(grep '^identityfile ' <<<"$conf")
+    if grep -qx 'hostname github.com' <<<"$conf"; then
+        ((uses)) && github=1
+    elif ((uses)); then
+        hosts+=("$alias")
+    fi
+done
+
+# retiring a shared key locally would break whichever side wasn't rotated
+if [[ $mode == ssh ]]; then
+    ((github)) && die "github.com also uses $old; give it its own IdentityFile in $cfg first"
+    ((${#hosts[@]})) || die "no host in $cfg uses $old"
+else
+    ((${#hosts[@]} == 0)) || die "$old is also used by: ${hosts[*]}; give github.com its own key first"
+    command -v gh >/dev/null || die "gh is not installed"
+    gh_keys=$(gh api user/keys --jq '.[] | "\(.id) \(.key)"' 2>/dev/null) ||
+        die "gh can't manage your ssh keys. Run: gh auth refresh -h github.com -s admin:public_key"
+    hosts=(github.com)
+fi
+
+echo "Old key: $old ($(fp "$old.pub"))"
+echo "New key: $target (ed25519)"
+echo "Install the new key, verify login, then remove the old key on:"
+printf '  %s\n' "${hosts[@]}"
+warn_paths
+read -rp "Proceed? [y/N] " a
+[[ $a == [yY] ]] || exit 1
+
+# --- new key ------------------------------------------------------------------
+[[ -f $new ]] || ssh-keygen -t ed25519 -f "$new" -C "$USER@$(hostname) created $(date -Iminutes)"
+new_blob=$(awk '{print $2}' "$new.pub")
+new_fp=$(fp "$new.pub")
+# one passphrase prompt for the whole run instead of several per host
+[[ -n ${SSH_AUTH_SOCK:-} ]] && ssh-add "$new" || true
+
+ssh_new() { ssh -F "$cfg" -T -i "$new" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o ConnectTimeout=5 "$@"; }
+# True only if the server accepted the NEW key. With -i given, ssh offers it first;
+# a config IdentityFile (github) could still log in after it, hence the log check.
+new_ok() {
+    local out
+    out=$(ssh_new -v "$1" true </dev/null 2>&1) || true
+    grep 'Server accepts key:' <<<"$out" | grep -qF "$new_fp" && grep -q '^Authenticated to' <<<"$out"
+}
+
+do_host() {
+    local h=$1 rc=0
+    if ! new_ok "$h"; then
+        # -f: its own "already installed?" probe also offers the config's IdentityFile
+        # (the old key), so it wrongly skips; new_ok just proved the key is missing
+        ssh-copy-id -f -F "$cfg" -i "$new.pub" -o ConnectTimeout=5 "$h" || return 1
+        new_ok "$h" || { echo "!! $h: new key copied but login with it fails; old key left in place"; return 1; }
+    fi
+    strip_key blob "$old_blob" ssh_new "$h" >/dev/null || rc=$?
+    case $rc in
+        0 | 4) ;;
+        3) echo ">> $h is OPNsense: System > Access > Users > root > Authorized keys,"
+           echo "   replace the old key with: $(cat "$new.pub")"
+           echo "   then re-run rotate-keys to confirm."
+           return 1 ;;
+        *) echo "!! $h: removing the old key failed"; return 1 ;;
+    esac
+    new_ok "$h" || { echo "!! $h: new-key login FAILS after removal; restore ~/.ssh/authorized_keys.bak-$stamp there"; return 1; }
+}
+
+do_github() {
+    grep -qF " $new_blob" <<<"$gh_keys" || gh ssh-key add "$new.pub" --title "$(cut -d" " -f3- "$new.pub")" || return 1
+    new_ok github.com || { echo "!! github: login with the new key fails; old key left in place"; return 1; }
+    for id in $(awk -v b="$old_blob" '$3 == b { print $1 }' <<<"$gh_keys"); do
+        gh ssh-key delete "$id" --yes || return 1
+    done
+}
+
+failed=()
+for h in "${hosts[@]}"; do
+    echo "== $h"
+    if [[ $mode == github ]]; then do_github; else do_host "$h"; fi && echo "ok" || failed+=("$h")
+done
+
+# --- retire the old key -------------------------------------------------------
+if ((${#failed[@]})); then
+    echo "Not done: ${failed[*]}. Re-run 'rotate-keys $mode' to retry them."
+    read -rp "Retire the old key locally anyway (those hosts fall back to password)? [y/N] " a
+    [[ $a == [yY] ]] || exit 1
+fi
+[[ -n ${SSH_AUTH_SOCK:-} ]] && ssh-add -d "$old" 2>/dev/null || true
+mv "$old" "$old.revoked-$stamp"
+mv "$old.pub" "$old.pub.revoked-$stamp"
+mv "$new" "$target"
+mv "$new.pub" "$target.pub"
+echo "Done. Old key kept as $old.revoked-$stamp; delete it once nothing complains."
+warn_paths
