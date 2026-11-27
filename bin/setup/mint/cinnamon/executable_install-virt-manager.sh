@@ -7,9 +7,10 @@ if ! grep -Eq 'vmx|svm' /proc/cpuinfo; then
     exit 0
 fi
 
-# QEMU/KVM, libvirtd, virsh, UEFI firmware, software TPM (Windows 11 guests).
+# QEMU/KVM, libvirtd, virsh, UEFI firmware, software TPM (Windows 11 guests),
+# virtiofsd (host folder shares).
 # ponytail: default network not checked; Ubuntu's libvirt autostarts it.
-PKGS="virt-manager qemu-system-x86 libvirt-daemon-system libvirt-clients ovmf swtpm"
+PKGS="virt-manager qemu-system-x86 libvirt-daemon-system libvirt-clients ovmf swtpm virtiofsd"
 
 missing=$(for p in $PKGS; do
     dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q '^ii' || echo "$p"
