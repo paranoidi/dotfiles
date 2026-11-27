@@ -54,6 +54,8 @@ else
     step "No NVIDIA GPU, skipping nvidia/"
 fi
 
+step "DAW realtime tuning";       "$D/system/daw-tuning"
+
 # Shared with servers: lives in ../common, not duplicated here.
 step "zram swap";                 "$D/../common/enable-zram.sh"
 step "Unattended upgrades";       "$D/../common/enable-auto-upgrades.sh"

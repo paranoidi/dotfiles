@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Root helper for bitwig-launcher (NOPASSWD via /etc/sudoers.d/daw-mode, installed by daw-tuning).
+# on: SMT off + performance governor while the DAW runs. off: back to defaults.
+set -euo pipefail
+case ${1:-} in
+    on)  smt=off; gov=performance ;;
+    off) smt=on;  gov=powersave ;;   # powersave = intel_pstate default
+    *)   echo "usage: daw-mode on|off" >&2; exit 2 ;;
+esac
+# Before the governor: SMT on brings siblings back with their own (default) governor.
+echo "$smt" > /sys/devices/system/cpu/smt/control
+for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo "$gov" > "$f"; done

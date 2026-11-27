@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Realtime-audio system tuning (rtcqs findings). Idempotent: only writes files whose
+# content differs, and reloads only what changed. Session-only tweaks (SMT, governor)
+# are applied by ~/bin/bitwig-launcher through the daw-mode helper installed here.
+# ponytail: no mitigations=off, it's a system-wide security cost, not DAW-scoped.
+set -euo pipefail
+
+D=$(dirname "$(realpath "$0")")
+
+# put DEST MODE: write stdin to DEST (root-owned) if different. Returns 1 if unchanged.
+put() {
+    local tmp; tmp=$(mktemp)
+    cat > "$tmp"
+    if sudo cmp -s "$tmp" "$1"; then rm -f "$tmp"; echo "   unchanged: $1"; return 1; fi
+    sudo install -m "$2" -o root -g root "$tmp" "$1"
+    rm -f "$tmp"
+    echo "   updated:   $1"
+}
+
+# Group limits / RT priorities
+put /etc/security/limits.d/95-audio.conf 644 <<'X' || true
+@audio - rtprio  95
+@audio - memlock unlimited
+X
+if ! id -nG "$USER" | tr ' ' '\n' | grep -qx audio; then
+    sudo usermod -aG audio "$USER"
+    echo "⚠️  Added $USER to audio: log out and back in."
+fi
+
+# Swappiness
+if put /etc/sysctl.d/90-audio.conf 644 <<'X'; then sudo sysctl -q --system; fi
+vm.swappiness = 10
+X
+
+# /dev/cpu_dma_latency for DAWs (Bitwig/Reaper/Ardour)
+if put /etc/udev/rules.d/40-cpu-dma-latency.rules 644 <<'X'; then
+KERNEL=="cpu_dma_latency", GROUP="audio", MODE="0660"
+X
+    sudo udevadm control --reload
+    sudo udevadm trigger --name-match=cpu_dma_latency
+fi
+
+# threadirqs kernel parameter
+if put /etc/default/grub.d/90-audio.cfg 644 <<'X'; then
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT threadirqs"
+X
+    sudo update-grub
+fi
+grep -qw threadirqs /proc/cmdline || echo "⚠️  threadirqs not active yet: reboot."
+
+# Session helper for bitwig-launcher + passwordless sudo for exactly that binary
+put /usr/local/sbin/daw-mode 755 < "$D/daw-mode" || true
+sudoers=$(mktemp)
+echo "$USER ALL=(root) NOPASSWD: /usr/local/sbin/daw-mode" > "$sudoers"
+visudo -cqf "$sudoers" >/dev/null
+put /etc/sudoers.d/daw-mode 440 < "$sudoers" || true
+rm -f "$sudoers"
+
+echo "✅ DAW tuning done."
