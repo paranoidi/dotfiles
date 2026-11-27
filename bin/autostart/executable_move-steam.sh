@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-[[ ${XDG_CURRENT_DESKTOP:-} == *Cinnamon* ]] || { echo "$0: not Cinnamon, aborting" >&2; exit 1; }
+# wmctrl/xprop/xdotool need an X11 WM: under Wayland, XWayland has none and wmctrl segfaults in a loop
+[[ ${XDG_CURRENT_DESKTOP:-} == *Cinnamon* && ${XDG_SESSION_TYPE:-} == x11 ]] || { echo "$0: not Cinnamon on X11, aborting" >&2; exit 1; }
 
 TARGET_CLASS="steamwebhelper.steam"   # WM_CLASS; friends/chat windows share it
 TARGET_DESKTOP=3   # wmctrl uses 0-based indexing: 3 == desktop 4

@@ -18,6 +18,9 @@ config.colors = {
 }
 
 config.enable_tab_bar = false
+-- Run via XWayland: Muffin (Cinnamon Wayland) has no xdg-decoration protocol, and with the
+-- tab bar off WezTerm draws no title bar of its own. No-op on X11 sessions.
+config.enable_wayland = false
 config.use_resize_increments = true
 -- Explicit CJK fallback: without it, listings with CJK filenames lagged badly when
 -- paging in TUIs (up to ~1s per page), most likely from WezTerm searching system
