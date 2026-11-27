@@ -62,4 +62,4 @@ step "Unattended upgrades";       "$D/../common/enable-auto-upgrades.sh"
 
 echo
 echo "✅ Done."
-[[ -z $restart ]] || echo "⚠️  /etc/X11/xorg.conf changed: log out and back in (or: sudo systemctl restart lightdm)."
+[[ -z $restart ]] || echo "🔔 /etc/X11/xorg.conf changed: log out and back in (or: sudo systemctl restart lightdm)."

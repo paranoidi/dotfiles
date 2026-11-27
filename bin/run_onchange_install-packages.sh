@@ -346,7 +346,7 @@ check_age_key() {
     if [[ -f "$key" ]]; then
         echo "✅ age key present"
     else
-        echo "⚠️  age key missing at ${key} — restore it from your backup before encrypted chezmoi files will decrypt"
+        echo "🔔 age key missing at ${key} — restore it from your backup before encrypted chezmoi files will decrypt"
     fi
 }
 
@@ -376,7 +376,7 @@ install_apt_packages() {
     local failed_packages=()
     for package in "${packages_to_install[@]}"; do
         if ! _apt_pkg_is_available "$package"; then
-            echo "  ⚠️  Skipping $package (not found in apt cache)" >&2
+            echo "  🔔 Skipping $package (not found in apt cache)" >&2
             continue
         fi
         echo "  ⏳ Installing $package..."
@@ -388,7 +388,7 @@ install_apt_packages() {
         fi
     done
     if [ ${#failed_packages[@]} -gt 0 ]; then
-        echo "⚠️  Packages that failed to install: ${failed_packages[*]}" >&2
+        echo "🔔 Packages that failed to install: ${failed_packages[*]}" >&2
     fi
 }
 
@@ -412,7 +412,7 @@ install_uv_tools() {
     local uv_bin tool failed_tools=()
     uv_bin=$(_uv_cmd || true)
     if [[ -z "$uv_bin" ]]; then
-        echo "⚠️  uv not on PATH, skipping uv tool installs" >&2
+        echo "🔔 uv not on PATH, skipping uv tool installs" >&2
         return 0
     fi
 
@@ -439,7 +439,7 @@ install_uv_tools() {
     done
 
     if [ ${#failed_tools[@]} -gt 0 ]; then
-        echo "⚠️  uv tools that failed to install: ${failed_tools[*]}" >&2
+        echo "🔔 uv tools that failed to install: ${failed_tools[*]}" >&2
         return 1
     fi
 }

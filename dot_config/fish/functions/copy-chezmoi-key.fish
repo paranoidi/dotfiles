@@ -17,7 +17,7 @@ function copy-chezmoi-key --description 'Copy the shared chezmoi age key to a re
 
     if not set -q _flag_force
         if ssh $host 'test -f ~/.config/chezmoi/key.txt' 2>/dev/null
-            echo "⚠️  $host already has ~/.config/chezmoi/key.txt — use --force to overwrite" >&2
+            echo "🔔 $host already has ~/.config/chezmoi/key.txt — use --force to overwrite" >&2
             return 1
         end
     end
