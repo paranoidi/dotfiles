@@ -9,4 +9,10 @@ case ${1:-} in
 esac
 # Before the governor: SMT on brings siblings back with their own (default) governor.
 echo "$smt" > /sys/devices/system/cpu/smt/control
-for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo "$gov" > "$f"; done
+# Offline CPUs keep their cpufreq link but the policy returns EBUSY; skip them
+# (cpu0 has no online file, hence the default of 1).
+for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    c=${f%/cpufreq/*}
+    [ "$(cat "$c/online" 2>/dev/null || echo 1)" = 1 ] || continue
+    echo "$gov" > "$f"
+done
