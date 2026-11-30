@@ -38,6 +38,8 @@ disabled = true
 
 [custom.container]
 command = "systemd-detect-virt -c"
+# ponytail: run via sh; the default user shell (fish) loads its full config (~330ms) per prompt
+shell = ["sh"]
 when = "systemd-detect-virt -cq"
 symbol = "⬢"
 format = "[$symbol $output]($style) "
