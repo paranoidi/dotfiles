@@ -57,7 +57,7 @@ function enable-personal-git --description 'Set up the personal git identity and
         return 1
     end
     if not grep -q -- '-----BEGIN.*PRIVATE KEY' "$key_path" 2>/dev/null
-        echo (wide_emoji "🔔")"Warning: $key_path may not be a valid SSH private key."
+        echo (wide_emoji "⚠️")"Warning: $key_path may not be a valid SSH private key."
     end
 
     # ssh refuses keys and configs that others can read.
@@ -97,7 +97,7 @@ function enable-personal-git --description 'Set up the personal git identity and
     if string match --quiet '*successfully authenticated*' -- $reply
         echo "✅ "(string match --regex 'Hi [^!]+!' -- $reply)" GitHub accepts $key_path"
     else
-        echo (wide_emoji "🔔")"Warning: GitHub did not accept the key:"
+        echo (wide_emoji "⚠️")"Warning: GitHub did not accept the key:"
         printf '  %s\n' $reply
         echo "Is $key_path.pub added at https://github.com/settings/keys ?"
         return 1

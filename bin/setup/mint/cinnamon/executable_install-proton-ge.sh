@@ -12,7 +12,7 @@ steam_dir=~/.steam/steam
 # Verify Steam data directory exists
 if [[ ! -d "$steam_dir" ]]; then
     # Not an error for install: Steam needs one launch first.
-    echo "🔔 Steam (native) data directory not found; skipping." >&2
+    echo "⚠️  Steam (native) data directory not found; skipping." >&2
     echo "    Launch Steam once, then re-run install." >&2
     exit 0
 fi

@@ -32,5 +32,7 @@ if [[ ${1:-} == --stdin ]]; then collapse; exit; fi
 # One instance per user; children don't inherit the lock, so an orphaned journalctl can't hold it.
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/segfault-watch.lock"
 flock -n 9 || exit 0
-# -n0: skip old entries, so a login doesn't re-announce the last 10 lines
-journalctl -f -n0 9>&- | grep --line-buffered -i segfault 9>&- | collapse
+# -n0: skip old entries, so a login doesn't re-announce the last 10 lines.
+# Kernel lines only: on Plasma our own stdout ("Executing: .../segfault-watch.sh") and dbus's
+# "notify-send Segfault detected!" activation line land in the journal and matched themselves.
+journalctl -k -f -n0 9>&- | grep --line-buffered 'segfault at' 9>&- | collapse

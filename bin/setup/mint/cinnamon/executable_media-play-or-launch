@@ -23,8 +23,10 @@ uninstall)
     gsettings set org.cinnamon.desktop.keybindings custom-list "${list//"'$id'"/}"
     ;;
 "")
-    if [[ -n "$(playerctl -l 2>/dev/null)" ]]; then
-        exec playerctl play-pause
+    # ponytail: busctl (systemd) instead of playerctl, which isn't installed; toggles the first player only
+    player=$(busctl --user list --no-legend | awk '$1 ~ /^org\.mpris\.MediaPlayer2\./ {print $1; exit}')
+    if [[ -n "$player" ]]; then
+        exec busctl --user call "$player" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlayPause
     fi
     notify-send -t 3000 -i "$HOME/projects/pear-desktop/assets/icon.png" "Starting YouTube Music…" || true
     exec "$HOME/bin/yt-music"

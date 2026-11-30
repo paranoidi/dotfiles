@@ -7,10 +7,10 @@ set -euo pipefail
 REMOVE="warpinator celluloid hypnotix matrix rhythmbox transmission transmission-common transmission-gtk thunderbird drawing simple-scan"
 
 # APT packages to install
-APT="keepassxc htop silversearcher-ag copyq shellcheck vlc sshfs"
+APT="keepassxc htop silversearcher-ag copyq shellcheck vlc sshfs mosquitto-clients"
 
 # Flatpak packages to install (full Flatpak IDs, from flathub)
-FLATPAK="com.discordapp.Discord"
+FLATPAK=""
 
 # Remove: no -y on purpose. Removing Mint defaults can take mint-meta-cinnamon
 # with it; apt's confirm shows that before it happens.
