@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if ! grep -Eq 'vmx|svm' /proc/cpuinfo; then
-    echo "⚠️  No CPU virtualization (VT-x/AMD-V off in firmware?), skipping virt-manager."
+    echo "❗ No CPU virtualization (VT-x/AMD-V off in firmware?), skipping virt-manager."
     exit 0
 fi
 
@@ -28,7 +28,7 @@ systemctl is-enabled --quiet libvirtd || sudo systemctl enable --now libvirtd
 for g in libvirt kvm; do
     if ! id -nG "$USER" | tr ' ' '\n' | grep -qx "$g"; then
         sudo usermod -aG "$g" "$USER"
-        echo "⚠️  Added $USER to $g: log out and back in for it to take effect."
+        echo "❗ Added $USER to $g: log out and back in for it to take effect."
     fi
 done
 echo "✅ virt-manager ready."

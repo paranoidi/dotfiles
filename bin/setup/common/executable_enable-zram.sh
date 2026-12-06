@@ -74,13 +74,13 @@ if swapon --show | grep -q '/dev/zram0'; then
     ZRAM_USED=$(swapon --show --noheadings --bytes | awk '/\/dev\/zram0/ {printf "%.0f", $4/1024/1024}')
     echo "✅ zram0 is active: ${ZRAM_SIZE} MB swap in RAM, ${ZRAM_USED} MB used"
 else
-    echo "⚠️  zram0 is NOT active as swap"
+    echo "❗ zram0 is NOT active as swap"
 fi
 
 # Show any other swap devices for context
 OTHER=$(swapon --show --noheadings | grep -v '/dev/zram0' || true)
 if [[ -n "$OTHER" ]]; then
-    echo "ℹ️  Other swap devices:"
+    echo "💡 Other swap devices:"
     while IFS= read -r line; do
         NAME=$(awk '{print $1}' <<< "$line")
         TYPE=$(awk '{print $2}' <<< "$line")

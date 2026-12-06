@@ -24,7 +24,7 @@ put /etc/security/limits.d/95-audio.conf 644 <<'X' || true
 X
 if ! id -nG "$USER" | tr ' ' '\n' | grep -qx audio; then
     sudo usermod -aG audio "$USER"
-    echo "⚠️  Added $USER to audio: log out and back in."
+    echo "❗ Added $USER to audio: log out and back in."
 fi
 
 # Swappiness
@@ -46,7 +46,7 @@ GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT threadirqs"
 X
     sudo update-grub
 fi
-grep -qw threadirqs /proc/cmdline || echo "⚠️  threadirqs not active yet: reboot."
+grep -qw threadirqs /proc/cmdline || echo "❗ threadirqs not active yet: reboot."
 
 # Session helper for bitwig-launcher + passwordless sudo for exactly that binary
 put /usr/local/sbin/daw-mode 755 < "$D/daw-mode" || true

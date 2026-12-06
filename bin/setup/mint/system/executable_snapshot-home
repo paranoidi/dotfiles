@@ -230,9 +230,13 @@ SERVICEEOF
     save "Backing up existing $SUDOERS_FILE → ${SUDOERS_FILE}.bak"
     cp -a "$SUDOERS_FILE" "${SUDOERS_FILE}.bak"
   fi
-  install -m 440 /dev/stdin "$SUDOERS_FILE" <<SUDOERSEOF
-$INSTALL_USER ALL=(root) NOPASSWD: /usr/local/sbin/home-snapshot
-SUDOERSEOF
+  # Not `install /dev/stdin`: uutils install fails ("No such file or directory") when the target exists.
+  # Temp name has a dot, so sudo ignores it until the atomic mv.
+  tmp="$(mktemp "$SUDOERS_FILE.XXXXXX")"
+  echo "$INSTALL_USER ALL=(root) NOPASSWD: /usr/local/sbin/home-snapshot" > "$tmp"
+  chmod 440 "$tmp"
+  visudo -cf "$tmp" >/dev/null || { rm -f "$tmp"; err "Generated sudoers rule is invalid"; exit 1; }
+  mv -f "$tmp" "$SUDOERS_FILE"
   ok "Sudoers rule added — no password needed for snapshots"
 
   # User wrapper

@@ -36,7 +36,7 @@ disable_grouped_window_list_super_num() {
 
     if [ -z "$GROUPED_IDS" ]; then
         # Fresh install: applets not configured yet. Re-run after the first login.
-        echo "⚠️  No Grouped Window List applets found in enabled-applets; skipping." >&2
+        echo "❗ No Grouped Window List applets found in enabled-applets; skipping." >&2
         return 0
     fi
 
@@ -56,7 +56,7 @@ disable_grouped_window_list_super_num() {
             for file in "$JSON_DIR"/*.json; do
                 [ -f "$file" ] || continue
                 FOUND=1
-                echo "➡️ Processing $file"
+                echo "👉 Processing $file"
 
                 # Use jq to safely set nested value
                 tmp=$(mktemp)
@@ -70,12 +70,12 @@ disable_grouped_window_list_super_num() {
     done
 
     if [ "$FOUND" -eq 0 ]; then
-        echo "⚠️  No config JSON files for Grouped Window List applets yet (log in once, re-run); skipping." >&2
+        echo "❗ No config JSON files for Grouped Window List applets yet (log in once, re-run); skipping." >&2
         return 0
     fi
 
     echo "✅ All Super+number shortcuts disabled."
-    echo "ℹ️ Restart Cinnamon to apply changes."
+    echo "💡 Restart Cinnamon to apply changes."
 }
 
 install_polkit_password_rules() {
