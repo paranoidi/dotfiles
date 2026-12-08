@@ -6,16 +6,24 @@ edits made directly under ~/bin/setup are overwritten.
 
 ## Layout
 
-- `common/`: useful on any machine, servers included: `enable-zram.sh`,
-  `enable-auto-upgrades.sh`. Run them directly on a server.
+- `common/`: useful on any machine, servers included: `packages.sh` (CLI tools),
+  `enable-zram.sh`, `enable-auto-upgrades.sh`. Run them directly on a server.
 - `mint/`: Linux Mint Cinnamon desktops/laptops. chezmoi deploys it only where
   `cinnamon` is on PATH (`.chezmoiignore`). Entry point: **`mint/install`**.
-  - `cinnamon/`: desktop scripts. `packages.sh` holds the remove/install package lists.
-  - `cinnamon/resources/`: files those scripts copy into place (polkit rule, sfx) and
+  - `apps/`: what gets installed. `packages.sh` holds the Mint-defaults remove list and
+    desktop apt/flatpak installs (CLI tools go in `common/packages.sh`); Firefox,
+    Proton-GE, virt-manager.
+  - `desktop/`: session setup that works under any X11/XDG desktop: login autostart,
+    xmodmap keyboard remaps.
+  - `cinnamon/`: only what talks to Cinnamon's gsettings/dconf: `customize.sh`,
+    `media-play-or-launch`.
+  - `cinnamon/resources/`: notification sfx and
     `shortcuts.dconf`, the keybindings `install` always loads. **GUI shortcut edits are
     reverted on the next install** unless saved into the chezmoi source first:
     `dconf dump /org/cinnamon/desktop/keybindings/ > "$(chezmoi source-path)/bin/setup/mint/cinnamon/resources/shortcuts.dconf"`
-  - `system/snapshot-home`: btrfs snapshots of /home (boot + manual, 30-day retention).
+  - `system/`: `no-gnomes` (apt pin), `resources/10-my.rules` (polkit rule `install`
+    copies into place), DAW tuning, and
+    `snapshot-home`: btrfs snapshots of /home (boot + manual, 30-day retention).
     `--install` deploys `/usr/local/sbin/home-snapshot`, the boot unit, a sudoers rule and
     the `~/bin/home-snapshot` wrapper, the stable name callers use (fish
     `_snapshot_home`, `autostart/disk-watch.sh`). Run by `install` only when /home is btrfs.

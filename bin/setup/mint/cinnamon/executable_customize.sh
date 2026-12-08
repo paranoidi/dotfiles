@@ -78,11 +78,5 @@ disable_grouped_window_list_super_num() {
     echo "💡 Restart Cinnamon to apply changes."
 }
 
-install_polkit_password_rules() {
-    echo "🔧 Installing password policy rules..."
-    sudo cp "$(dirname "$(realpath "$0")")/resources/10-my.rules" /etc/polkit-1/rules.d/
-}
-
 customize_cinnamon
 disable_grouped_window_list_super_num
-install_polkit_password_rules

@@ -6,11 +6,11 @@ set -euo pipefail
 # Mint defaults to remove (apt)
 REMOVE="warpinator celluloid hypnotix matrix rhythmbox transmission transmission-common transmission-gtk thunderbird drawing simple-scan"
 
-# APT packages to install
-APT="keepassxc htop silversearcher-ag copyq shellcheck vlc sshfs mosquitto-clients ffmpeg"
+# APT packages to install (CLI tools: ../../common/packages.sh)
+APT="keepassxc copyq vlc"
 
 # Flatpak packages to install (full Flatpak IDs, from flathub)
-FLATPAK=""
+FLATPAK="org.nomacs.ImageLounge"
 
 # Remove: no -y on purpose. Removing Mint defaults can take mint-meta-cinnamon
 # with it; apt's confirm shows that before it happens.
@@ -36,7 +36,7 @@ flatpak_missing=$(for p in $FLATPAK; do
     grep -qx "$p" <<< "$flatpak_installed" || echo "$p"
 done)
 if [[ -n $flatpak_missing ]]; then
-    flatpak install -y flathub $flatpak_missing
+    flatpak install --user -y flathub $flatpak_missing
 else
     echo "✅ Flatpak packages already installed."
 fi
